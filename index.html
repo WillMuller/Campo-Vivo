@@ -845,6 +845,67 @@
       <button class="btn btn-verde btn-sm" data-acao-praga="ampliar">Ampliar aplicação</button>
     </div>
     <div class="grid" id="grid-pragas"></div>
+    <!-- Mapa de calor de pragas (novo) -->
+    <div id="cv-heat" style="margin-top:16px;background:#fff;border:1px solid #d7e8d7;border-radius:18px;padding:18px;box-shadow:0 6px 24px rgba(20,83,45,.08)">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+        <h3 style="margin:0;color:#14532d;font-size:1.05rem">🔥 Mapa de calor de pragas por talhão</h3>
+        <span style="background:#dcfce7;color:#166534;border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:700">Dados simulados · Fazenda Santa Aurora</span>
+      </div>
+      <p style="color:#475569;margin:8px 0 14px;font-size:.92rem">Veja onde a infestação está concentrada e priorize a pulverização. Toque num talhão para ver o detalhe.</p>
+      <div id="cv-heat-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px"></div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:.82rem;color:#475569">
+        <span>🟢 Baixo (&lt;5%)</span><span>🟡 Atenção (5–12%)</span><span>🔴 Crítico (&gt;12%)</span>
+      </div>
+      <div id="cv-heat-detail" style="margin-top:14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:14px;color:#14532d"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center">
+        <span style="font-weight:700;color:#14532d;font-size:.9rem">Modo da vistoria:</span>
+        <button type="button" id="cv-heat-manual" aria-pressed="true" style="border:1px solid #16a34a;background:#16a34a;color:#fff;border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer">Manual</button>
+        <button type="button" id="cv-heat-prog" aria-pressed="false" style="border:1px solid #16a34a;background:#fff;color:#166534;border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer">Programado</button>
+        <button type="button" id="cv-heat-action" style="border:0;background:#14532d;color:#fff;border-radius:999px;padding:9px 18px;font-weight:800;cursor:pointer">Registrar vistoria manual</button>
+      </div>
+      <p id="cv-heat-status" role="status" style="margin:10px 0 0;color:#166534;font-weight:600;font-size:.9rem"></p>
+    </div>
+    <script>
+    (function(){
+      var talhoes=[
+        {n:"Talhão 1 · Soja",praga:"Percevejo",pct:3},
+        {n:"Talhão 2 · Milho",praga:"Cigarrinha",pct:7},
+        {n:"Talhão 3 · Soja",praga:"Percevejo",pct:9},
+        {n:"Talhão 4 · Milho",praga:"Lagarta-do-cartucho",pct:11},
+        {n:"Talhão 5 · Milho",praga:"Lagarta-do-cartucho",pct:18},
+        {n:"Talhão 6 · Pasto",praga:"Cigarrinha-das-pastagens",pct:4}
+      ];
+      var sel=4, modo="manual";
+      var grid=document.getElementById("cv-heat-grid"), det=document.getElementById("cv-heat-detail"), st=document.getElementById("cv-heat-status");
+      function cor(p){return p>12?["#fee2e2","#b91c1c","Crítico"]:p>=5?["#fef9c3","#a16207","Atenção"]:["#dcfce7","#166534","Baixo"];}
+      function render(){
+        grid.innerHTML=talhoes.map(function(x,i){var c=cor(x.pct);
+          return '<button type="button" data-cv-heat="'+i+'" aria-pressed="'+(i===sel)+'" style="text-align:left;border:2px solid '+(i===sel?"#14532d":"transparent")+';background:'+c[0]+';border-radius:14px;padding:14px;cursor:pointer;color:#1f2937">'
+          +'<b style="display:block">'+x.n+'</b><span style="font-size:1.6rem;font-weight:800;color:'+c[1]+'">'+x.pct+'%</span>'
+          +'<span style="display:block;font-size:.85rem">'+x.praga+'</span><span style="font-size:.78rem;font-weight:700;color:'+c[1]+'">'+c[2]+'</span></button>';}).join("");
+        var x=talhoes[sel],c=cor(x.pct);
+        det.innerHTML="<b>"+x.n+"</b> — "+x.praga+" em <b>"+x.pct+"%</b> das plantas ("+c[2]+"). "
+          +(x.pct>12?"Recomendação: pulverizar o talhão inteiro na próxima janela sem vento/chuva."
+            :x.pct>=5?"Recomendação: vistoriar em 48h e preparar aplicação localizada."
+            :"Recomendação: manter monitoramento semanal, sem aplicação agora.");
+        document.getElementById("cv-heat-action").textContent = modo==="manual" ? "Registrar vistoria manual" : "Agendar vistoria programada";
+      }
+      grid.addEventListener("click",function(e){var b=e.target.closest("[data-cv-heat]");if(!b)return;sel=+b.getAttribute("data-cv-heat");st.textContent="";render();});
+      function setModo(m){modo=m;
+        var a=document.getElementById("cv-heat-manual"),b=document.getElementById("cv-heat-prog");
+        a.setAttribute("aria-pressed",m==="manual");b.setAttribute("aria-pressed",m==="programado");
+        a.style.background=m==="manual"?"#16a34a":"#fff";a.style.color=m==="manual"?"#fff":"#166534";
+        b.style.background=m==="programado"?"#16a34a":"#fff";b.style.color=m==="programado"?"#fff":"#166534";render();}
+      document.getElementById("cv-heat-manual").addEventListener("click",function(){setModo("manual");});
+      document.getElementById("cv-heat-prog").addEventListener("click",function(){setModo("programado");});
+      document.getElementById("cv-heat-action").addEventListener("click",function(){
+        st.textContent = modo==="manual"
+          ? "✓ Vistoria manual registrada para "+talhoes[sel].n+" (simulação)."
+          : "✓ Vistoria programada agendada para "+talhoes[sel].n+" — toda segunda às 07:00 (simulação).";});
+      render();
+    })();
+    </script>
+
   </section>
 
   <!-- ============ DISPENSERS ============ -->
